@@ -90,17 +90,26 @@ function stepFind(){const cells=shuffle(['S','S','S','s','s','s','a','t','p','i'
 
 /* microphone: asked once, stays open for the whole lesson */
 let stream=null;
-async function mic(){if(stream&&stream.getAudioTracks()[0].readyState==='live')return stream;
+async function mic(){const t=stream&&stream.getAudioTracks()[0];if(t&&t.readyState==='live'&&!t.muted)return stream;
+  if(stream)stream.getTracks().forEach(x=>x.stop());
   stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}});return stream}
+const rms=a=>Math.sqrt(a.reduce((n,x)=>n+x*x,0)/a.length);
+/* loudness of the finished recording itself: on iPhone/iPad the live analyser can read pure silence */
+async function fileLevels(blob){try{const d=await ctx().decodeAudioData(await blob.arrayBuffer()),a=d.getChannelData(0),n=Math.round(d.sampleRate*.06),o=[];
+  for(let i=0;i+n<=a.length;i+=n)o.push(rms(a.subarray(i,i+n)));return o}catch{return[]}}
+/* number of 60ms slices with sound; the threshold is low so a soft "sss" counts */
+function voicedCount(levels){if(!levels.length)return 0;const floor=[...levels].sort((a,b)=>a-b)[Math.floor(levels.length*.15)];
+  return levels.filter(x=>x>Math.max(.004,Math.min(floor*2.5,.008))).length}
 async function record(ms){const s=await mic(),c=ctx();const src=c.createMediaStreamSource(s),an=c.createAnalyser();an.fftSize=2048;src.connect(an);
   const buf=new Float32Array(an.fftSize),levels=[],chunks=[];const rec=new MediaRecorder(s);rec.ondataavailable=e=>chunks.push(e.data);
   const stopped=new Promise(r=>rec.onstop=r);rec.start();
-  for(let t=0;t<ms;t+=60){await wait(60);an.getFloatTimeDomainData(buf);levels.push(Math.sqrt(buf.reduce((a,x)=>a+x*x,0)/buf.length))}
+  for(let t=0;t<ms;t+=60){await wait(60);an.getFloatTimeDomainData(buf);levels.push(rms(buf))}
   rec.stop();await stopped;src.disconnect();
-  const floor=[...levels].sort((a,b)=>a-b)[Math.floor(levels.length*.15)];
-  const voiced=levels.filter(x=>x>Math.max(.012,Math.min(floor*2.5,.025))).length;
-  const blob=new Blob(chunks,{type:rec.mimeType});
-  return{stars:blob.size<800?0:voiced>=14?3:voiced>=8?2:voiced>=3?1:0,url:URL.createObjectURL(blob)}}
+  const blob=new Blob(chunks,{type:rec.mimeType}),file=await fileLevels(blob);
+  const voiced=Math.max(voicedCount(levels),voicedCount(file));
+  /* if neither way can measure anything, a real recording still earns one star so she is never stuck */
+  const blind=!file.length&&!levels.some(x=>x>0);
+  return{stars:blob.size<800?0:voiced>=14?3:voiced>=8?2:voiced>=3?1:blind?1:0,url:URL.createObjectURL(blob)}}
 
 function stepRecord(){const items=['s',...DAY1.yes],best=items.map(()=>0),mine=[];let i=0,busy=false;
   const show=()=>{const w=items[i],model=w==='s'?'sound_s':'e_'+w;
