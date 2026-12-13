@@ -7,7 +7,7 @@
 html,body{height:100%;overflow:hidden;font-family:ui-rounded,"Comic Sans MS",system-ui,sans-serif;color:#2b3a55;background:linear-gradient(#bfe9ff,#fff6d8)}
 #app{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 28px);gap:12px}
 .top{width:100%;display:flex;align-items:center;justify-content:space-between;height:52px;flex:none}
-.top>*{flex:none}.top>.dots{flex:0 1 auto;min-width:0;display:flex;gap:4px;margin:0 8px}.dots i{flex:0 1 14px;min-width:4px;height:14px;border-radius:7px;background:#fff}.dots i.on{background:#ff9f43}
+.top>*{flex:none}.top>.dots{flex:0 1 auto;min-width:0;display:flex;gap:4px;margin:0 8px}.dots i{width:14px;flex:0 1 auto;min-width:4px;height:14px;border-radius:7px;background:#fff}.dots i.on{background:#ff9f43}
 .stage{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}
 button{border:0;font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .btn{background:#ff9f43;color:#fff;font-size:34px;border-radius:40px;padding:14px 52px;box-shadow:0 6px 0 #d9771c;flex:none}
@@ -39,7 +39,8 @@ canvas{background:#fff;border-radius:26px;width:min(92vw,52vh);height:min(92vw,5
 .slot.small{width:min(10vw,5vh,50px);font-size:min(7vw,3.6vh);border-width:3px}.slot.cur{border-color:#ff9f43}
 .stage.scroll{overflow:auto;justify-content:flex-start;gap:10px}.stage.scroll>*{flex:none}
 .btn.small{font-size:22px;padding:10px 30px}
+.notice{font-size:24px;line-height:1.7;max-width:420px;text-align:center;color:#2b3a55;font-weight:700}
 .conf{position:fixed;top:-20px;width:12px;height:18px;animation:fall 2.2s linear forwards;pointer-events:none}@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
 input{font-size:28px;text-align:center;padding:12px;border-radius:16px;border:3px solid #ff9f43;width:260px;-webkit-user-select:text;user-select:text}
 table{background:#fff;border-radius:14px;padding:12px;font-size:17px}td{padding:4px 10px}
-</style></head><body><div id="app"></div><script src="app.js?v=6"></script></body></html>
+</style></head><body><div id="app"></div><script src="app.js?v=7"></script></body></html>

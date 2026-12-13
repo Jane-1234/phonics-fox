@@ -162,8 +162,9 @@ function stepRecord(next){const items=[D.l,...D.yes.slice(0,2)],best=items.map((
     say(...(i?[model]:['z_teach','z_rec',model]))};show()}
 function micBtn(onResult,setBusy,msg){let busy=false;const m=$('button',{className:'mic',textContent:'🎤'});
   m.onclick=async()=>{if(busy)return;busy=true;setBusy(true);hush();
-    try{await mic();m.classList.add('live');const r=await record(2500);m.classList.remove('live');if(!m.isConnected)return;await onResult(r)}
-    catch(e){release();m.classList.remove('live');msg.textContent='请让家长允许话筒'}
+    try{const asked=mic();let late=false,timer;
+      await Promise.race([asked,new Promise((_,no)=>timer=setTimeout(()=>{late=true;no()},8000))]).finally(()=>clearTimeout(timer));m.classList.add('live');const r=await record(2500);m.classList.remove('live');if(!m.isConnected)return;await onResult(r)}
+    catch(e){release();m.classList.remove('live');msg.textContent='话筒打不开：请让家长点「允许」，并用 Safari 打开';msg.style.fontSize='20px'}
     busy=false;setBusy(false)};return m}
 
 function stepFeed(next){const list=shuffle([...D.yes,...shuffle(OTHERS.filter(w=>w[0]!==D.l)).slice(0,4)]);let left=D.yes.length;
@@ -346,4 +347,8 @@ function parent(){hush();A.textContent='';const log=load();
     $('button',{className:'btn small',textContent:testMode?'清除测试记录':'重置她的进度',onclick:e=>{if(e.target.dataset.sure){localStorage.removeItem(store());parent()}else{e.target.dataset.sure=1;e.target.textContent='再点一次确认'}}}),
     $('button',{className:'btn small',textContent:'返回',onclick:map})))}
 
-(async()=>{const k=localStorage.getItem('pip.key');if(k){KEY=await importKey(b64(k));map()}else lockScreen()})();
+function wechatScreen(){A.textContent='';
+  A.append($('div',{className:'stage'},img('fox'),$('div',{className:'notice',textContent:'微信里录不了音。请点右上角「···」，选「在 Safari 中打开」。'}),
+    $('button',{className:'btn small',textContent:'复制网址',onclick:e=>navigator.clipboard.writeText(location.href).then(()=>e.target.textContent='已复制，去 Safari 粘贴')})))}
+
+(async()=>{if(/MicroMessenger/i.test(navigator.userAgent))return wechatScreen();const k=localStorage.getItem('pip.key');if(k){KEY=await importKey(b64(k));map()}else lockScreen()})();
