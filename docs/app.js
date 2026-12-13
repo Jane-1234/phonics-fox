@@ -39,7 +39,7 @@ const mark=(step,ok,word)=>{const s=run[step]=run[step]||{ok:0,bad:0,words:[]};o
 
 /* ---------- screens ---------- */
 const STEPS=7;
-function screen(step,...kids){hush();A.textContent='';
+function screen(step,...kids){hush();release();A.textContent='';
   const home=$('button',{className:'round',textContent:'🏠',onclick:map});
   const dots=$('div',{className:'dots'},...Array.from({length:STEPS},(_,i)=>$('i',{className:i<=step?'on':''})));
   A.append($('div',{className:'top'},home,dots,$('div',{className:'round',style:'visibility:hidden'})),$('div',{className:'stage'},...kids));return A.lastChild}
@@ -49,7 +49,7 @@ function lockScreen(){A.textContent='';const i=$('input',{type:'password',inputM
   const b=$('button',{className:'btn',textContent:'打开',onclick:async()=>{try{await unlock(i.value);map()}catch{m.textContent='密码不对，或视频还没准备好'}}});
   A.append($('div',{className:'stage'},img('fox'),i,b,m))}
 
-function map(){hush();A.textContent='';const log=load();
+function map(){hush();release();A.textContent='';const log=load();
   const gear=$('button',{className:'round',textContent:'⚙️'});let t;
   gear.onpointerdown=()=>t=setTimeout(parent,2000);gear.onpointerup=gear.onpointerleave=()=>clearTimeout(t);
   const isles=Array.from({length:50},(_,i)=>{const d=i+1,open=d===1,ok=log.days[d];
@@ -116,10 +116,13 @@ function stepFind(){const cells=shuffle(['S','S','S','s','s','s','a','t','p','i'
       else{mark('找字母',false,c);ding(0);b.classList.remove('no');void b.offsetWidth;b.classList.add('no')}};return b})),go);
   say('z_find')}
 
-/* microphone: asked once, stays open for the whole lesson */
+/* microphone: open only while she is speaking. An open mic puts iPhone/iPad into call mode and the rest of the lesson goes silent */
 let stream=null;
+const audioMode=t=>{try{navigator.audioSession.type=t}catch{}};
+function release(){if(stream){stream.getTracks().forEach(x=>x.stop());stream=null}audioMode('playback')}
 async function mic(){const t=stream&&stream.getAudioTracks()[0];if(t&&t.readyState==='live'&&!t.muted)return stream;
   if(stream)stream.getTracks().forEach(x=>x.stop());
+  audioMode('play-and-record');
   stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}});return stream}
 const rms=a=>Math.sqrt(a.reduce((n,x)=>n+x*x,0)/a.length);
 /* loudness of the finished recording itself: on iPhone/iPad the live analyser can read pure silence */
@@ -132,7 +135,7 @@ async function record(ms){const s=await mic(),c=ctx();const src=c.createMediaStr
   const buf=new Float32Array(an.fftSize),levels=[],chunks=[];const rec=new MediaRecorder(s);rec.ondataavailable=e=>chunks.push(e.data);
   const stopped=new Promise(r=>rec.onstop=r);rec.start();
   for(let t=0;t<ms;t+=60){await wait(60);an.getFloatTimeDomainData(buf);levels.push(rms(buf))}
-  rec.stop();await stopped;src.disconnect();
+  rec.stop();await stopped;src.disconnect();release();
   const blob=new Blob(chunks,{type:rec.mimeType}),file=await fileLevels(blob);
   const voiced=Math.max(voicedCount(levels),voicedCount(file));
   /* if neither way can measure anything, a real recording still earns one star so she is never stuck */
@@ -146,10 +149,10 @@ function stepRecord(){const items=DAY1.say,best=items.map(()=>0),mine=[];let i=0
     const go=nextBtn(()=>{i++;i<items.length?show():stepFeed()});go.hidden=!best[i];
     const m=$('button',{className:'mic',textContent:'🎤'});
     m.onclick=async()=>{if(busy)return;busy=true;hush();
-      try{await mic();m.classList.add('live');const r=await record(2500);m.classList.remove('live');mine[i]=r.url;back.hidden=false;
+      try{await mic();m.classList.add('live');const r=await record(2500);m.classList.remove('live');if(!m.isConnected)return;mine[i]=r.url;back.hidden=false;
         if(r.stars){best[i]=Math.max(best[i],r.stars);mark('跟读录音',true);draw();ding(1);go.hidden=false;await say(r.url)}
         else{mark('跟读录音',false,w);ding(0);await say('z_quiet')}
-      }catch(e){m.classList.remove('live');stars.textContent='请让家长允许话筒';}
+      }catch(e){release();m.classList.remove('live');stars.textContent='请让家长允许话筒';}
       busy=false;(run.stars=run.stars||[])[i]=best[i]};
     const st=screen(2,w==='s'?$('div',{className:'big',textContent:'s'}):img(w),
       $('button',{className:'round',textContent:'🔊',onclick:()=>!busy&&say(model)}),m,stars,$('div',{className:'row'},back,go));
