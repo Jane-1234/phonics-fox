@@ -47,9 +47,18 @@ const rms=a=>Math.sqrt(a.reduce((n,x)=>n+x*x,0)/a.length);
 /* loudness of the finished recording itself: on iPhone/iPad the live analyser can read pure silence */
 async function fileLevels(blob){try{const d=await ctx().decodeAudioData(await blob.arrayBuffer()),a=d.getChannelData(0),n=Math.round(d.sampleRate*.06),o=[];
   for(let i=0;i+n<=a.length;i+=n)o.push(rms(a.subarray(i,i+n)));return o}catch{return[]}}
-/* number of 60ms slices with sound; the threshold is low so a soft "sss" counts */
+/* number of 60ms slices with sound; the threshold is low so a soft "sss" counts.
+   The app cannot judge pronunciation, so any clear voice gets full stars and she compares with the model */
 function voicedCount(levels){if(!levels.length)return 0;const floor=[...levels].sort((a,b)=>a-b)[Math.floor(levels.length*.15)];
   return levels.filter(x=>x>Math.max(.004,Math.min(floor*2.5,.008))).length}
+/* her own voice is recorded very quietly on iPad: play it back turned up, as a small WAV */
+async function louder(blob){try{const d=await ctx().decodeAudioData(await blob.arrayBuffer()),a=d.getChannelData(0),k=d.sampleRate>=32000?2:1,n=Math.floor(a.length/k),o=new Float32Array(n);
+  for(let i=0;i<n;i++)o[i]=k>1?(a[2*i]+a[2*i+1])/2:a[i];
+  const sorted=Float32Array.from(o,Math.abs).sort(),peak=sorted[Math.floor(n*.998)]||0,gain=Math.max(1,Math.min(40,.9/(peak||1)));
+  const w=new DataView(new ArrayBuffer(44+n*2)),txt=(p,t)=>[...t].forEach((ch,i)=>w.setUint8(p+i,ch.charCodeAt(0))),rate=d.sampleRate/k;
+  txt(0,'RIFF');w.setUint32(4,36+n*2,true);txt(8,'WAVEfmt ');w.setUint32(16,16,true);w.setUint16(20,1,true);w.setUint16(22,1,true);w.setUint32(24,rate,true);w.setUint32(28,rate*2,true);w.setUint16(32,2,true);w.setUint16(34,16,true);txt(36,'data');w.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++)w.setInt16(44+i*2,Math.max(-1,Math.min(1,o[i]*gain))*32767,true);
+  return new Blob([w.buffer],{type:'audio/wav'})}catch{return blob}}
 async function record(ms){const s=await mic(),c=ctx();const src=c.createMediaStreamSource(s),an=c.createAnalyser();an.fftSize=2048;src.connect(an);
   const buf=new Float32Array(an.fftSize),levels=[],chunks=[];const rec=new MediaRecorder(s);rec.ondataavailable=e=>chunks.push(e.data);
   const stopped=new Promise(r=>rec.onstop=r);rec.start();
@@ -59,7 +68,7 @@ async function record(ms){const s=await mic(),c=ctx();const src=c.createMediaStr
   const voiced=Math.max(voicedCount(levels),voicedCount(file));
   /* if neither way can measure anything, a real recording still earns one star so she is never stuck */
   const blind=!file.length&&!levels.some(x=>x>0);
-  return{stars:blob.size<800?0:voiced>=14?3:voiced>=8?2:voiced>=3?1:blind?1:0,url:URL.createObjectURL(blob)}}
+  return{stars:blob.size<800?0:voiced>=3||blind?3:0,url:URL.createObjectURL(await louder(blob))}}
 
 /* ---------- course: stage 1 = s a t p i n, then a check-up day ---------- */
 const DAYS={
@@ -152,7 +161,7 @@ function stepRecord(next){const items=[D.l,...D.yes.slice(0,2)],best=items.map((
     const back=$('button',{className:'round',textContent:'▶️',hidden:!mine[i],onclick:()=>!busy&&say(mine[i])});
     const go=nextBtn(()=>{i++;i<items.length?show():next()});go.hidden=!best[i];
     const m=micBtn(async r=>{mine[i]=r.url;back.hidden=false;
-      if(r.stars){best[i]=Math.max(best[i],r.stars);mark('跟读录音',true);draw();ding(1);go.hidden=false;await say(r.url)}
+      if(r.stars){best[i]=Math.max(best[i],r.stars);mark('跟读录音',true);draw();ding(1);go.hidden=false;await say(r.url,model)}
       else{mark('跟读录音',false,w);ding(0);await say('z_quiet')}
       (run.stars=run.stars||[])[i]=best[i]},v=>busy=v,stars);
     const st=screen(next,w===D.l?$('div',{className:'big',textContent:D.l}):img(w),
