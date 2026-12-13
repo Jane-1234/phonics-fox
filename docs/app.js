@@ -39,10 +39,11 @@ const mark=(step,ok,word)=>{const s=run[step]=run[step]||{ok:0,bad:0,words:[]};o
 
 /* ---------- screens ---------- */
 const STEPS=7;
-function screen(step,...kids){hush();release();A.textContent='';
+/* next = the following part of the lesson; only test mode shows a button to jump there */
+function screen(step,next,...kids){hush();release();A.textContent='';
   const home=$('button',{className:'round',textContent:'🏠',onclick:map});
   const dots=$('div',{className:'dots'},...Array.from({length:STEPS},(_,i)=>$('i',{className:i<=step?'on':''})));
-  A.append($('div',{className:'top'},home,dots,$('div',{className:'round',style:'visibility:hidden'})),$('div',{className:'stage'},...kids));return A.lastChild}
+  A.append($('div',{className:'top'},home,dots,testMode&&next?$('button',{className:'round skip',textContent:'⏭️',onclick:()=>next()}):$('div',{className:'round',style:'visibility:hidden'})),$('div',{className:'stage'},...kids));return A.lastChild}
 const nextBtn=fn=>$('button',{className:'btn',textContent:'➡️',hidden:true,onclick:fn});
 
 function lockScreen(){A.textContent='';const i=$('input',{type:'password',inputMode:'numeric',placeholder:'家长密码'});const m=$('div',{style:'height:24px'});
@@ -59,11 +60,11 @@ function map(){hush();release();A.textContent='';const log=load();
     $('div',{className:'stage'},$('div',{className:'map'},...isles)));}
 
 function start(){run={};ctx();
-  screen(0,img('snake'),$('button',{className:'btn',textContent:'▶️',onclick:stepSong}));say('z_mission')}
+  screen(0,stepSong,img('snake'),$('button',{className:'btn',textContent:'▶️',onclick:stepSong}));say('z_mission')}
 
 function stepVideo(step,id,intro,after){const v=$('video',{playsInline:true,preload:'auto'});v.setAttribute('playsinline','');
   const play=$('button',{className:'btn',textContent:'⏳',disabled:true});let go;
-  go=nextBtn(()=>{v.pause();after.next()});screen(step,v,play,go);
+  go=nextBtn(()=>{v.pause();after.next()});screen(step,after.next,v,play,go);
   let url;media(id).then(u=>{url=u;v.src=u;play.textContent='▶️';play.disabled=false})
     .catch(()=>{play.textContent='🔁';play.disabled=false;play.onclick=()=>stepVideo(step,id,intro,after)});
   play.onclick=()=>{if(!url)return;hush();v.play();play.hidden=true};
@@ -75,7 +76,7 @@ const stepAbc=()=>stepVideo(1,DAY1.abc,'z_abc',{next:stepRecord,end:async v=>{v.
 
 /* big arm movement: the red dot draws the letter, she copies it in the air */
 function stepAir(){const pts=PATH.S,c=$('canvas',{width:600,height:600}),g=c.getContext('2d');g.lineCap=g.lineJoin='round';
-  const go=nextBtn(stepTrace);screen(4,c,go);let i=0,laps=0;say('z_air');
+  const go=nextBtn(stepTrace);screen(4,stepTrace,c,go);let i=0,laps=0;say('z_air');
   const tick=()=>{if(!c.isConnected)return;if(i===0){g.clearRect(0,0,600,600);g.strokeStyle='#e6ecf5';g.lineWidth=70;g.beginPath();pts.forEach((p,n)=>n?g.lineTo(...p):g.moveTo(...p));g.stroke()}
     else{g.strokeStyle='#ff6b6b';g.lineWidth=36;g.beginPath();g.moveTo(...pts[i-1]);g.lineTo(...pts[i]);g.stroke()}
     if(++i<pts.length)setTimeout(tick,90);else{i=0;if(++laps>=2)go.hidden=false;if(laps<3)setTimeout(tick,900)}};
@@ -95,6 +96,8 @@ function shapeOk(strokes,tpl){
   const norm=p=>{const[x,y,W,H]=box(p);return p.map(q=>[(q[0]-x)/W,(q[1]-y)/H])};
   const a=norm(u),b=norm(v);
   return[a,[...a].reverse()].some(p=>{const d=p.map((q,i)=>len(q,b[i]));return d.reduce((x,y)=>x+y)/d.length<.17&&Math.max(...d)<.4})}
+/* after many tries she goes over the shadow instead: most of the letter must be covered */
+const covered=(strokes,tpl)=>{const u=strokes.flat();return tpl.filter(p=>u.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<55)).length>=tpl.length*.8};
 function stepWrite(){const c=$('canvas',{width:600,height:600}),g=c.getContext('2d');let strokes=[],cur=null,fails=0,passed=false;
   const base=()=>{g.clearRect(0,0,600,600);g.strokeStyle='#8795ad';g.lineWidth=4;for(const[y,d]of[[130,[]],[280,[14,14]],[490,[]]]){g.setLineDash(d);g.beginPath();g.moveTo(30,y);g.lineTo(570,y);g.stroke()}g.setLineDash([]);
     if(fails>=2){g.strokeStyle='#dde4f0';g.lineWidth=34;g.lineCap=g.lineJoin='round';g.beginPath();PATH.s.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.stroke()}};
@@ -105,13 +108,13 @@ function stepWrite(){const c=$('canvas',{width:600,height:600}),g=c.getContext('
   const go=nextBtn(stepFind);
   const redo=$('button',{className:'round',textContent:'↺',onclick:()=>{if(passed)return;strokes=[];base()}});
   const ok=$('button',{className:'btn',textContent:'✅',onclick:async()=>{if(passed||!strokes.length)return;
-    if(shapeOk(strokes,PATH.s)){passed=true;mark('默写',fails<2,'s');ding(1);confetti(40);go.hidden=false;ok.hidden=true;say('z_good')}
-    else{mark('默写',false,'s');ding(0);fails++;strokes=[];if(fails>=4){go.hidden=false}base();say(fails===2?'z_hint':'z_try','sound_s')}}});
-  screen(4,$('button',{className:'round',textContent:'🔊',onclick:()=>say('sound_s')}),c,$('div',{className:'row'},redo,ok,go));base();say('z_write','sound_s')}
+    if(fails>=4?covered(strokes,PATH.s):shapeOk(strokes,PATH.s)){passed=true;mark('默写',fails<2,'s');ding(1);confetti(40);go.hidden=false;ok.hidden=true;say('z_good')}
+    else{mark('默写',false,'s');ding(0);fails++;strokes=[];base();say(fails===2?'z_hint':'z_try','sound_s')}}});
+  screen(4,stepFind,$('button',{className:'round',textContent:'🔊',onclick:()=>say('sound_s')}),c,$('div',{className:'row'},redo,ok,go));base();say('z_write','sound_s')}
 
 function stepFind(){const cells=shuffle(['S','S','S','s','s','s','a','t','p','i','n','A','T','P','I','N']);let left=6;
   const go=nextBtn(stepStory);
-  screen(4,$('div',{className:'big',textContent:'Ss',style:'font-size:9vh'}),$('div',{className:'grid'},...cells.map(c=>{const b=$('button',{className:'tile',textContent:c});
+  screen(4,stepStory,$('div',{className:'big',textContent:'Ss',style:'font-size:9vh'}),$('div',{className:'grid'},...cells.map(c=>{const b=$('button',{className:'tile',textContent:c});
     b.onclick=()=>{if(b.classList.contains('ok'))return;if(c.toLowerCase()==='s'){b.classList.add('ok');ding(1);mark('找字母',true);say('sound_s');if(!--left){confetti();go.hidden=false;say('z_good')}}
       else{mark('找字母',false,c);ding(0);b.classList.remove('no');void b.offsetWidth;b.classList.add('no')}};return b})),go);
   say('z_find')}
@@ -154,7 +157,7 @@ function stepRecord(){const items=DAY1.say,best=items.map(()=>0),mine=[];let i=0
         else{mark('跟读录音',false,w);ding(0);await say('z_quiet')}
       }catch(e){release();m.classList.remove('live');stars.textContent='请让家长允许话筒';}
       busy=false;(run.stars=run.stars||[])[i]=best[i]};
-    const st=screen(2,w==='s'?$('div',{className:'big',textContent:'s'}):img(w),
+    const st=screen(2,stepFeed,w==='s'?$('div',{className:'big',textContent:'s'}):img(w),
       $('button',{className:'round',textContent:'🔊',onclick:()=>!busy&&say(model)}),m,stars,$('div',{className:'row'},back,go));
     let x0=null;st.onpointerdown=e=>x0=e.clientX;st.onpointerup=e=>{if(busy||x0===null)return;const d=e.clientX-x0;x0=null;
       if(d<-80&&best[i]&&i<items.length-1){i++;show()}else if(d>80&&i>0){i--;show()}};
@@ -162,7 +165,7 @@ function stepRecord(){const items=DAY1.say,best=items.map(()=>0),mine=[];let i=0
 
 function stepFeed(){const list=shuffle([...DAY1.yes,...shuffle(DAY1.no).slice(0,4)]);let left=DAY1.yes.length;
   const fox=img('fox');const go=nextBtn(stepAir);
-  screen(3,fox,$('div',{className:'row'},...list.map(w=>{const b=$('button',{className:'balloon'},img(w,''));b.style.width='min(21vw,17vh,150px)';
+  screen(3,stepAir,fox,$('div',{className:'row'},...list.map(w=>{const b=$('button',{className:'balloon'},img(w,''));b.style.width='min(21vw,17vh,150px)';
     b.onclick=()=>{if(DAY1.yes.includes(w)){if(b.disabled)return;b.disabled=true;b.style.visibility='hidden';mark('喂皮皮',true);ding(1);say('e_'+w);
         fox.animate([{transform:'scale(1)'},{transform:'scale(1.3)'},{transform:'scale(1)'}],400);if(!--left){confetti();go.hidden=false}}
       else{mark('喂皮皮',false,w);ding(0);b.classList.remove('no');void b.offsetWidth;b.classList.add('no');say('e_'+w,'z_try')}};return b})),go);
@@ -193,20 +196,19 @@ function stepTrace(){const which=['S','s'];let k=0;
       for(let i=1;i<=n;i++)feed([from[0]+(p[0]-from[0])*i/n,from[1]+(p[1]-from[1])*i/n])};
     c.onpointerup=c.onpointercancel=()=>last=null;
     const redo=$('button',{className:'round',textContent:'↺',onclick:()=>{base();at=off=all=0;finished=false;go.hidden=true}});
-    screen(4,c,$('div',{className:'row'},redo,go));base();say(...(k?[]:['z_trace']),'sound_s')};show()}
+    screen(4,stepWrite,c,$('div',{className:'row'},redo,go));base();say(...(k?[]:['z_trace']),'sound_s')};show()}
 
 const stepStory=()=>stepVideo(5,DAY1.story,'z_story',{next:finish});
 const PRIZES=['palm','flower','house'];
 function finish(){const log=load();log.days[1]={at:new Date().toISOString(),steps:run};save(log);
   const snake=img('snake');snake.style.animation='bob .8s infinite';
-  screen(6,snake,$('button',{className:'btn',textContent:'➡️',onclick:pick}));confetti(80);say('z_back','sound_s')}
-function pick(){screen(6,img('island'),$('div',{className:'row'},...PRIZES.map(n=>{const b=$('button',{className:'balloon'},img(n,''));
+  screen(6,pick,snake,$('button',{className:'btn',textContent:'➡️',onclick:pick}));confetti(80);say('z_back','sound_s')}
+function pick(){screen(6,hunt,img('island'),$('div',{className:'row'},...PRIZES.map(n=>{const b=$('button',{className:'balloon'},img(n,''));
     b.onclick=()=>{const log=load();log.days[1].prize=n;save(log);ding(1);confetti(30);hunt()};return b})));say('z_pick')}
-function hunt(){screen(6,img('glass'),$('button',{className:'btn',textContent:'找到啦 ✅',onclick:sheet}));say('z_hunt')}
-function sheet(){screen(6,img('memo'),$('div',{className:'big',textContent:'Ss',style:'font-size:14vh'}),
-    $('button',{className:'btn',textContent:'写完啦 ✅',onclick:()=>{const log=load();log.days[1].sheet=true;save(log);egg()}}),
-    $('button',{className:'round',textContent:'⏭️',onclick:egg}));say('z_sheet')}
-function egg(){const e=img('egg');screen(6,e);say('z_done');
+function hunt(){screen(6,sheet,img('glass'),$('button',{className:'btn',textContent:'找到啦 ✅',onclick:sheet}));say('z_hunt')}
+function sheet(){screen(6,egg,img('memo'),$('div',{className:'big',textContent:'Ss',style:'font-size:14vh'}),
+    $('button',{className:'btn',textContent:'写完啦 ✅',onclick:()=>{const log=load();log.days[1].sheet=true;save(log);egg()}}));say('z_sheet')}
+function egg(){const e=img('egg');screen(6,map,e);say('z_done');
   e.onclick=async()=>{e.onclick=null;e.src='img/chick.webp';confetti(120);ding(1);await say('z_good');setTimeout(map,1500)}}
 
 function parent(){hush();A.textContent='';const log=load(),d=log.days[1];
