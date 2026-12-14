@@ -1,0 +1,23 @@
+<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>话筒检查</title>
+<style>body{font-family:-apple-system,sans-serif;padding:20px;max-width:640px;margin:auto}button{font-size:24px;padding:16px 28px;border-radius:14px;border:0;background:#ff9f43;color:#fff;margin:6px 0}pre{white-space:pre-wrap;word-break:break-all;font-size:17px;line-height:1.6}</style></head><body>
+<h2>话筒检查</h2><p>点「开始」，然后大声说几秒 “sun sun sun”。做完后把整页截图。</p>
+<button id="go">开始</button> <button id="play" hidden>▶️ 听录到的声音</button><pre id="out"></pre>
+<script>
+const out=document.getElementById('out'),say=t=>out.textContent+=t+'\n';
+const limit=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error(ms/1000+'秒没有回应')),ms))]);
+let url;document.getElementById('play').onclick=()=>new Audio(url).play().then(()=>say('播放：开始了'),e=>say('播放失败：'+e.name));
+document.getElementById('go').onclick=async()=>{out.textContent='';let step='开始';
+  const AC=window.AudioContext||window.webkitAudioContext,c=new AC();c.resume();
+  say(navigator.userAgent);say('安全连接：'+isSecureContext+'　录音功能：'+(!!window.MediaRecorder)+'　话筒接口：'+(!!navigator.mediaDevices?.getUserMedia));
+  try{try{navigator.audioSession.type='play-and-record'}catch{}
+    step='打开话筒';const s=await limit(navigator.mediaDevices.getUserMedia({audio:true}),20000),t=s.getAudioTracks()[0];
+    say('1 话筒打开了：'+t.label+'　静音='+t.muted+'　状态='+t.readyState);
+    step='录音';const rec=new MediaRecorder(s),chunks=[];rec.ondataavailable=e=>chunks.push(e.data);const stopped=new Promise(r=>rec.onstop=r);
+    rec.start();say('2 正在录 3 秒，请说话…');await new Promise(r=>setTimeout(r,3000));rec.stop();await limit(stopped,5000);
+    s.getTracks().forEach(x=>x.stop());try{navigator.audioSession.type='playback'}catch{}
+    const blob=new Blob(chunks,{type:rec.mimeType});say('3 录到文件：'+blob.size+' 字节　'+rec.mimeType);
+    url=URL.createObjectURL(blob);document.getElementById('play').hidden=false;
+    step='分析声音';const d=await limit(c.decodeAudioData(await blob.arrayBuffer()),5000);let m=0;for(const x of d.getChannelData(0))m=Math.max(m,Math.abs(x));
+    say('4 长度 '+d.duration.toFixed(1)+' 秒　最大音量 '+m.toFixed(3));
+  }catch(e){say('出错在「'+step+'」：'+e.name+' '+e.message)}};
+</script></body></html>

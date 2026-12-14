@@ -59,16 +59,18 @@ async function louder(blob){try{const d=await ctx().decodeAudioData(await blob.a
   txt(0,'RIFF');w.setUint32(4,36+n*2,true);txt(8,'WAVEfmt ');w.setUint32(16,16,true);w.setUint16(20,1,true);w.setUint16(22,1,true);w.setUint32(24,rate,true);w.setUint32(28,rate*2,true);w.setUint16(32,2,true);w.setUint16(34,16,true);txt(36,'data');w.setUint32(40,n*2,true);
   for(let i=0;i<n;i++)w.setInt16(44+i*2,Math.max(-1,Math.min(1,o[i]*gain))*32767,true);
   return new Blob([w.buffer],{type:'audio/wav'})}catch{return blob}}
-async function record(ms){const s=await mic(),c=ctx();const src=c.createMediaStreamSource(s),an=c.createAnalyser();an.fftSize=2048;src.connect(an);
+const soon=(p,ms,fallback)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(fallback),ms))]);
+async function record(ms){const s=await mic(),c=ctx();let src=null,an={fftSize:2048,getFloatTimeDomainData(){}};
+  try{src=c.createMediaStreamSource(s);const node=c.createAnalyser();node.fftSize=2048;src.connect(node);an=node}catch{}
   const buf=new Float32Array(an.fftSize),levels=[],chunks=[];const rec=new MediaRecorder(s);rec.ondataavailable=e=>chunks.push(e.data);
   const stopped=new Promise(r=>rec.onstop=r);rec.start();
   for(let t=0;t<ms;t+=60){await wait(60);an.getFloatTimeDomainData(buf);levels.push(rms(buf))}
-  rec.stop();await stopped;src.disconnect();release();
-  const blob=new Blob(chunks,{type:rec.mimeType}),file=await fileLevels(blob);
+  rec.stop();await soon(stopped,3000);if(src)src.disconnect();release();
+  const blob=new Blob(chunks,{type:rec.mimeType}),file=await soon(fileLevels(blob),4000,[]);
   const voiced=Math.max(voicedCount(levels),voicedCount(file));
   /* if neither way can measure anything, a real recording still earns one star so she is never stuck */
   const blind=!file.length&&!levels.some(x=>x>0);
-  return{stars:blob.size<800?0:voiced>=3||blind?3:0,url:URL.createObjectURL(await louder(blob))}}
+  return{stars:blob.size<800?0:voiced>=3||blind?3:0,url:URL.createObjectURL(await soon(louder(blob),4000,blob))}}
 
 /* ---------- course: stage 1 = s a t p i n, then a check-up day ---------- */
 const DAYS={
@@ -173,7 +175,7 @@ function micBtn(onResult,setBusy,msg){let busy=false;const m=$('button',{classNa
   m.onclick=async()=>{if(busy)return;busy=true;setBusy(true);hush();
     try{const asked=mic();let late=false,timer;
       await Promise.race([asked,new Promise((_,no)=>timer=setTimeout(()=>{late=true;no()},8000))]).finally(()=>clearTimeout(timer));m.classList.add('live');const r=await record(2500);m.classList.remove('live');if(!m.isConnected)return;await onResult(r)}
-    catch(e){release();m.classList.remove('live');msg.textContent='话筒打不开：请让家长点「允许」，并用 Safari 打开';msg.style.fontSize='20px'}
+    catch(e){release();m.classList.remove('live');msg.textContent=`录音出错（${e&&e.name?e.name+' '+e.message:'话筒 8 秒没有回应'}）请截图`;msg.style.fontSize='20px'}
     busy=false;setBusy(false)};return m}
 
 function stepFeed(next){const list=shuffle([...D.yes,...shuffle(OTHERS.filter(w=>w[0]!==D.l)).slice(0,4)]);let left=D.yes.length;
