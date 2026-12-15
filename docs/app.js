@@ -106,13 +106,15 @@ function lockScreen(){A.textContent='';const i=$('input',{type:'password',inputM
 
 /* one new day per calendar day; test mode opens everything */
 const today=t=>new Date(t).toDateString()===new Date().toDateString();
-const isOpen=(d,log)=>d<=LAST&&(testMode||d===1||!!log.days[d]||(!!log.days[d-1]&&!today(log.days[d-1].at)));
+/* fixed calendar: day 1 was 2026-12-13, one new day opens every morning, whatever this device has recorded */
+const START=new Date(2026,11,13),dayNow=()=>{const n=new Date();return Math.floor((new Date(n.getFullYear(),n.getMonth(),n.getDate())-START)/864e5)+1};
+const isOpen=(d,log)=>d<=LAST&&(testMode||d<=dayNow());
 function map(){hush();release();A.textContent='';const log=load();
   const gear=$('button',{className:'round',textContent:'⚙️'});let t;
   gear.onpointerdown=()=>t=setTimeout(parent,2000);gear.onpointerup=gear.onpointerleave=()=>clearTimeout(t);
-  const isles=Array.from({length:50},(_,i)=>{const d=i+1,open=isOpen(d,log),ok=log.days[d],waiting=!open&&d<=LAST&&!!log.days[d-1];
+  const isles=Array.from({length:50},(_,i)=>{const d=i+1,open=isOpen(d,log),ok=log.days[d],waiting=!open&&d<=LAST&&d===dayNow()+1;
     const im=img(open?(d===LAST?'star':'island'):'lock','');im.style.filter=open?(d===LAST?'':`hue-rotate(${i*40}deg)`):'grayscale(1)';
-    return $('button',{className:'isle '+(open?(ok?'':'cur'):'lock'),onclick:open?()=>start(d):waiting?()=>say('z_more'):null},im,$('b',{textContent:ok?'⭐'+d:d}),...(ok&&ok.prize?[img(ok.prize,'prize')]:[]))});
+    return $('button',{className:'isle '+(open?(ok||d<dayNow()?'':'cur'):'lock'),onclick:open?()=>start(d):waiting?()=>say('z_more'):null},im,$('b',{textContent:ok?'⭐'+d:d}),...(ok&&ok.prize?[img(ok.prize,'prize')]:[]))});
   A.append($('div',{className:'top'},img('fox','round'),$('div',{textContent:testMode?'测试模式':'',style:'color:#c00'}),gear),
     $('div',{className:'stage'},$('div',{className:'map'},...isles)))}
 
