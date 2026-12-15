@@ -42,7 +42,7 @@ function release(){if(stream){stream.getTracks().forEach(x=>x.stop());stream=nul
 async function mic(){const t=stream&&stream.getAudioTracks()[0];if(t&&t.readyState==='live'&&!t.muted)return stream;
   if(stream)stream.getTracks().forEach(x=>x.stop());
   audioMode('play-and-record');
-  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}});return stream}
+  stream=await navigator.mediaDevices.getUserMedia({audio:true});return stream}
 const rms=a=>Math.sqrt(a.reduce((n,x)=>n+x*x,0)/a.length);
 /* loudness of the finished recording itself: on iPhone/iPad the live analyser can read pure silence */
 async function fileLevels(blob){try{const d=await ctx().decodeAudioData(await blob.arrayBuffer()),a=d.getChannelData(0),n=Math.round(d.sampleRate*.06),o=[];
@@ -70,7 +70,7 @@ async function record(ms){const s=await mic(),c=ctx();let src=null,an={fftSize:2
   const voiced=Math.max(voicedCount(levels),voicedCount(file));
   /* if neither way can measure anything, a real recording still earns one star so she is never stuck */
   const blind=!file.length&&!levels.some(x=>x>0);
-  return{stars:blob.size<800?0:voiced>=3||blind?3:0,url:URL.createObjectURL(await soon(louder(blob),4000,blob))}}
+  return{stars:blob.size<800?0:voiced>=3||blind?3:1,url:URL.createObjectURL(await soon(louder(blob),4000,blob))}}
 
 /* ---------- course: stage 1 = s a t p i n, then a check-up day ---------- */
 const DAYS={
@@ -155,7 +155,7 @@ function stepVideo(next,id,intro,end){const v=$('video',{playsInline:true,preloa
   v.onended=async()=>{URL.revokeObjectURL(url);if(end)await end(v);if(go.isConnected)go.hidden=false};
   if(intro)say(intro)}
 const Ll=()=>D.l.toUpperCase()+D.l;
-const stepSong=next=>stepVideo(next,D.song,'z_sing');
+const stepSong=next=>stepVideo(next,D.song,day===1?'z_sing':'z_sing2');
 const stepAbc=next=>stepVideo(next,D.abc,D.say?D.say.abc:'z_abc2',async v=>{if(!v.isConnected)return;v.hidden=true;v.before($('div',{className:'big',textContent:Ll()}));await say('z_turn','e_turn','sound_'+D.l);await wait(2500)});
 const stepStory=next=>stepVideo(next,D.story,'z_story');
 
