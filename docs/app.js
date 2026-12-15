@@ -42,7 +42,8 @@ function release(){if(stream){stream.getTracks().forEach(x=>x.stop());stream=nul
 async function mic(){const t=stream&&stream.getAudioTracks()[0];if(t&&t.readyState==='live'&&!t.muted)return stream;
   if(stream)stream.getTracks().forEach(x=>x.stop());
   audioMode('play-and-record');
-  stream=await navigator.mediaDevices.getUserMedia({audio:true});return stream}
+  let err;for(let k=0;k<4;k++){try{stream=await navigator.mediaDevices.getUserMedia(k<2?{audio:true}:{audio:{}});return stream}catch(e){err=e;if(e&&e.name==='NotAllowedError')break;await wait(350*(k+1))}}
+  audioMode('playback');throw err}
 const rms=a=>Math.sqrt(a.reduce((n,x)=>n+x*x,0)/a.length);
 /* loudness of the finished recording itself: on iPhone/iPad the live analyser can read pure silence */
 async function fileLevels(blob){try{const d=await ctx().decodeAudioData(await blob.arrayBuffer()),a=d.getChannelData(0),n=Math.round(d.sampleRate*.06),o=[];
@@ -167,17 +168,18 @@ function stepRecord(next){const items=[D.l,...D.yes.slice(0,2)],best=items.map((
     const m=micBtn(async r=>{mine[i]=r.url;back.hidden=false;
       if(r.stars){best[i]=Math.max(best[i],r.stars);mark('跟读录音',true);draw();ding(1);go.hidden=false;await say(r.url,model)}
       else{mark('跟读录音',false,w);ding(0);await say('z_quiet')}
-      (run.stars=run.stars||[])[i]=best[i]},v=>busy=v,stars);
+      (run.stars=run.stars||[])[i]=best[i]},v=>busy=v,stars,()=>{go.hidden=false});
     const st=screen(next,w===D.l?$('div',{className:'big',textContent:D.l}):img(w),
       $('button',{className:'round',textContent:'🔊',onclick:()=>!busy&&say(model)}),m,stars,$('div',{className:'row'},back,go));
     let x0=null;st.onpointerdown=e=>x0=e.clientX;st.onpointerup=e=>{if(busy||x0===null)return;const d=e.clientX-x0;x0=null;
       if(d<-80&&best[i]&&i<items.length-1){i++;show()}else if(d>80&&i>0){i--;show()}};
     say(...(i?[model]:['z_teach','z_rec',model]))};show()}
-function micBtn(onResult,setBusy,msg){let busy=false;const m=$('button',{className:'mic',textContent:'🎤'});
-  m.onclick=async()=>{if(busy)return;busy=true;setBusy(true);hush();
-    try{const asked=mic();let late=false,timer;
-      await Promise.race([asked,new Promise((_,no)=>timer=setTimeout(()=>{late=true;no()},8000))]).finally(()=>clearTimeout(timer));m.classList.add('live');const r=await record(2500);m.classList.remove('live');if(!m.isConnected)return;await onResult(r)}
-    catch(e){release();m.classList.remove('live');msg.textContent=`录音出错（${e&&e.name?e.name+' '+e.message:'话筒 8 秒没有回应'}）请截图`;msg.style.fontSize='20px'}
+function micBtn(onResult,setBusy,msg,onFail){let busy=false;const m=$('button',{className:'mic',textContent:'🎤'});
+  m.onclick=async()=>{if(busy)return;busy=true;setBusy(true);hush();msg.textContent='';let r=null;
+    try{await Promise.race([mic(),new Promise((_,no)=>setTimeout(()=>no(new Error('话筒 8 秒没有回应')),8000))]);m.classList.add('live');r=await record(2500)}
+    catch(e){release();msg.textContent='话筒没打开，请再点一次话筒';msg.style.fontSize='20px';if(onFail)onFail(e)}
+    m.classList.remove('live');
+    if(r&&m.isConnected){try{await onResult(r)}catch(e){}}
     busy=false;setBusy(false)};return m}
 
 function stepFeed(next){const list=shuffle([...D.yes,...shuffle(OTHERS.filter(w=>w[0]!==D.l)).slice(0,4)]);let left=D.yes.length;
