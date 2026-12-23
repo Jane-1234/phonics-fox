@@ -339,7 +339,22 @@ function writeWord(w,done,skip,label){let i=0;const slots=[...w].map(()=>$('div'
       done:()=>{slots[i].textContent=w[i];i++;i<w.length?one():done()}})};one()}
 
 /* ---------- reward ---------- */
-function stepBack(next){const log=load();log.days[day]={at:log.days[day]?.at||new Date().toISOString(),steps:run,prize:log.days[day]?.prize,sheet:log.days[day]?.sheet};save(log);
+/* score email: FormSubmit (free form-to-email); sent when a lesson is finished, or on opening the app after 21:02 if today's report is still unsent */
+const MAIL='https://formsubmit.co/ajax/rootslab@muse.ai';
+function reportText(){const log=load(),t=dayNow();let td=t;const ent=Object.entries(log.days).filter(([,v])=>v.at&&new Date(v.at).toDateString()===new Date().toDateString()).sort((p,q)=>new Date(q[1].at)-new Date(p[1].at));if(ent.length)td=+ent[0][0];const x=log.days[td];const name=d=>CHECKS[d]?`第${d}天（阶段检测）`:`第${d}天`;
+  const lines=[`日期：${new Date().toLocaleDateString()}　今天应学：${name(t)}　本次查看：${name(td)}`];
+  if(!x||!x.at)lines.push('今天还没有学习。');
+  else if(x.test){lines.push('阶段检测结果：');for(const[k,p]of Object.entries(x.test))lines.push(`${k}：${p.ok}/${p.n}　错：${p.wrong.join(' ')||'无'}`)}
+  else{lines.push(`已学完。星星：${(x.steps.stars||[]).join('/')||'-'}`);for(const[k,p]of Object.entries(x.steps).filter(([k])=>k!=='stars'))lines.push(`${k}：${p.ok}对 ${p.bad}错${p.words&&p.words.length?'　错的：'+p.words.join(' '):''}`)}
+  const missed=[];for(let d=1;d<t;d++)if(!log.days[d]||!log.days[d].at)missed.push(d);
+  if(missed.length)lines.push('还没学的天：'+missed.join('、'));
+  return lines.join('\n')}
+async function sendReport(force){try{if(testMode)return;const k=new Date().toDateString(),sent=JSON.parse(localStorage.getItem('pip.sent')||'{}');
+  const x=load().days[dayNow()],done=x&&x.at;if(!force&&sent.k===k&&sent.done===!!done)return;
+  const r=await fetch(MAIL,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({_subject:'Pip小狐狸 成绩 '+new Date().toLocaleDateString(),_captcha:'false',message:reportText()})});
+  if(r.ok)localStorage.setItem('pip.sent',JSON.stringify({k,done:!!done}))}catch(e){}}
+const lateCheck=()=>{const n=new Date();if(n.getHours()*60+n.getMinutes()>=21*60+2)sendReport()};
+function stepBack(next){const log=load();log.days[day]={at:log.days[day]?.at||new Date().toISOString(),steps:run,prize:log.days[day]?.prize,sheet:log.days[day]?.sheet};save(log);setTimeout(()=>sendReport(true),500);
   const h=img(D.hero);h.style.animation='bob .8s infinite';screen(next,h,$('button',{className:'btn',textContent:'➡️',onclick:next}));confetti(80);say(D.say?D.say.back:'z_back2',...(D.l?['sound_'+D.l]:[]))}
 const edit=fn=>{const log=load();if(log.days[day]){fn(log.days[day]);save(log)}};
 const PRIZES=['palm','flower','house'];
@@ -376,7 +391,7 @@ function startCheck(d){check={parts:{},rec:[],d};day=d;
       check.rec=check.rec.filter(x=>x.w!==w).concat({w,data});msg.textContent='★';go.hidden=false},()=>{},msg);
     screen(next,$('div',{className:'big word',textContent:w}),m,msg,go);say('z_t_say')},next);
   const end=next=>{const log=load();log.days[d]={at:new Date().toISOString(),steps:{},test:check.parts,rec:check.rec};
-    try{save(log)}catch{log.days[d].rec=[];save(log)}
+    try{save(log)}catch{log.days[d].rec=[];save(log)};setTimeout(()=>sendReport(true),500)
     const e=img('egg');screen(next,e);confetti(120);say('z_testdone');e.onclick=()=>{e.src='img/chick.webp';ding(1);setTimeout(map,1500)}};
   flow=[intro,sounds,read,spell,write,aloud,end].filter((f,i)=>!(f===sounds&&!letters.length)&&!(f===read&&!readW.length)&&!(f===spell&&!spellW.length)&&!(f===aloud&&!sayW.length));goStep(0)}
 
@@ -405,4 +420,4 @@ function wechatScreen(){A.textContent='';
   A.append($('div',{className:'stage'},img('fox'),$('div',{className:'notice',textContent:'微信里录不了音。请点右上角「···」，选「在 Safari 中打开」。'}),
     $('button',{className:'btn small',textContent:'复制网址',onclick:e=>navigator.clipboard.writeText(location.href).then(()=>e.target.textContent='已复制，去 Safari 粘贴')})))}
 
-(async()=>{if(/MicroMessenger/i.test(navigator.userAgent))return wechatScreen();const k=localStorage.getItem('pip.key');if(k){KEY=await importKey(b64(k));map()}else lockScreen()})();
+(async()=>{if(/MicroMessenger/i.test(navigator.userAgent))return wechatScreen();const k=localStorage.getItem('pip.key');if(k){KEY=await importKey(b64(k));map();lateCheck()}else lockScreen()})();
