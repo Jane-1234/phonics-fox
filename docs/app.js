@@ -82,9 +82,16 @@ const DAYS={
  4:{l:'p',song:'song-032',abc:'abc-p',story:'story-006-p',yes:['pig','pizza','panda','pencil'],hero:'pig',words:['pat','tap'],print:'Pp 字母单＋默写页 s a t p'},
  5:{l:'i',song:'song-022',abc:'abc-i',story:'story-010-i',yes:['insect','iguana','ill'],hero:'insect',words:['sit','pit'],print:'Ii 字母单（改版）＋默写页 s a t p i'},
  6:{l:'n',song:'song-027',abc:'abc-n',story:'story-008-n',yes:['nose','nest','nut','nine'],hero:'nest',words:['pin','nap','pan'],print:'Nn 字母单＋默写页 s a t p i n'}};
-const LAST=7, ORDER=['s','a','t','p','i','n'];
-const PICS=['sat','pat','tap','sit','pit','pin','tin','pan','nap'];
-const DICT={3:['at','sat','at','sat'],4:['pat','tap','sap','sat','at'],5:['it','sit','pit','tip','tap','sat'],6:['in','pin','tin','nap','pan','sit']};
+/* days 8-50 (course.js): letters of stage 2-4, check days 15/22/30, word families 31-50 */
+Object.assign(DAYS,EXTRA,FAMS);
+const TOTAL=50, ORDER=[...ALL];
+const PICS=[...new Set(['sat','pat','tap','sit','pit','pin','tin','pan','nap',...PICS2])];
+/* letters taught up to day d */
+const LET=(d=day)=>Object.entries(DAYS).filter(([k,x])=>+k<=d&&x.l).map(([,x])=>x.l);
+const SAME=[['cap','hat'],['tin','can'],['dad','man'],['dog','pet'],['lid','pot'],['sat','sit'],['tin','pin'],['cup','mug']];
+const alike=(a,b)=>SAME.some(p=>p.includes(a)&&p.includes(b));
+const picsNow=()=>{const k=LET();return PICS.filter(w=>[...w].every(c=>k.includes(c)))};
+const DICT={3:['at','sat','at','sat'],4:['pat','tap','sap','sat','at'],5:['it','sit','pit','tip','tap','sat'],6:['in','pin','tin','nap','pan','sit'],...DICT2};
 const OTHERS=['dog','cat','fish','car','apple','sun','tree','nose'];
 let D=DAYS[1],day=1,flow=[],at=0;
 
@@ -109,38 +116,39 @@ function lockScreen(){A.textContent='';const i=$('input',{type:'password',inputM
 const today=t=>new Date(t).toDateString()===new Date().toDateString();
 /* fixed calendar: day 1 was 2026-12-13, one new day opens every morning, whatever this device has recorded */
 const START=new Date(2026,11,13),dayNow=()=>{const n=new Date();return Math.floor((new Date(n.getFullYear(),n.getMonth(),n.getDate())-START)/864e5)+1};
-const isOpen=(d,log)=>d<=LAST&&(testMode||d<=dayNow());
+const isOpen=(d,log)=>d<=TOTAL&&(testMode||d<=dayNow());
 function map(){hush();release();A.textContent='';const log=load();
   const gear=$('button',{className:'round',textContent:'⚙️'});let t;
   gear.onpointerdown=()=>t=setTimeout(parent,2000);gear.onpointerup=gear.onpointerleave=()=>clearTimeout(t);
-  const isles=Array.from({length:50},(_,i)=>{const d=i+1,open=isOpen(d,log),ok=log.days[d],waiting=!open&&d<=LAST&&d===dayNow()+1;
-    const im=img(open?(d===LAST?'star':'island'):'lock','');im.style.filter=open?(d===LAST?'':`hue-rotate(${i*40}deg)`):'grayscale(1)';
+  const isles=Array.from({length:50},(_,i)=>{const d=i+1,open=isOpen(d,log),ok=log.days[d],waiting=!open&&d<=TOTAL&&d===dayNow()+1;
+    const im=img(open?(CHECKS[d]?'star':'island'):'lock','');im.style.filter=open?(CHECKS[d]?'':`hue-rotate(${i*40}deg)`):'grayscale(1)';
     return $('button',{className:'isle '+(open?(ok||d<dayNow()?'':'cur'):'lock'),onclick:open?()=>start(d):waiting?()=>say('z_more'):null},im,$('b',{textContent:ok?'⭐'+d:d}),...(ok&&ok.prize?[img(ok.prize,'prize')]:[]))});
   A.append($('div',{className:'top'},img('fox','round'),$('div',{textContent:testMode?'测试模式':'',style:'color:#c00'}),gear),
     $('div',{className:'stage'},$('div',{className:'map'},...isles)))}
 
 function start(d){run={};ctx();day=d;
-  if(d===LAST)return startCheck();
+  if(CHECKS[d])return startCheck(d);
   D=DAYS[d];
-  flow=[...(d>1?[stepReview]:[]),stepMission,stepSong,stepAbc,stepRecord,stepFeed,stepAir,stepTrace,stepWrite,stepFind,
-    ...(D.words.length?[stepBlend]:[]),stepStory,stepBack,stepPrize,stepHunt,stepSheet,stepEgg];
+  if(D.fam)flow=[stepReview,stepFamVideo,stepBlend,stepFamRead,stepBack,stepPrize,stepSheet,stepEgg];
+  else flow=[...(d>1?[stepReview]:[]),stepMission,stepSong,stepAbc,stepRecord,stepFeed,stepAir,stepTrace,stepWrite,stepFind,
+    ...(D.words.length?[stepBlend]:[]),...(D.story?[stepStory]:[]),stepBack,stepPrize,stepHunt,stepSheet,stepEgg];
   goStep(0)}
 
 /* ---------- warm-up: earlier sounds and words, the missed ones first ---------- */
 function stepReview(next){const log=load(),missed=new Set(Object.values(log.days).flatMap(x=>Object.values(x.steps||{}).flatMap(s=>s.words||[])));
   const pick=(list,n)=>shuffle(list).sort((a,b)=>missed.has(b)-missed.has(a)).slice(0,n);
-  const letters=pick(ORDER.slice(0,day-1),3).map(x=>['l',x]);
-  const words=pick(ORDER.slice(0,day-1).flatMap((_,i)=>DAYS[i+1].words).filter(w=>PICS.includes(w)),2).map(w=>['w',w]);
+  const letters=pick(LET(day-1),3).map(x=>['l',x]);
+  const words=pick([...new Set(Object.entries(DAYS).filter(([k])=>+k<day).flatMap(([,x])=>x.words||[]))].filter(w=>PICS.includes(w)),2).map(w=>['w',w]);
   each([...letters,...words],([kind,x],done,end)=>kind==='l'?pickLetter(x,done,end,'过桥',x===letters[0][1]?'z_review':null):pickPic(x,done,end,'过桥'),next)}
 
-function pickLetter(l,done,skip,label,intro){const choices=shuffle([l,...shuffle(ORDER.filter(x=>x!==l)).slice(0,2)]);let locked=false;
+function pickLetter(l,done,skip,label,intro,pool){const choices=shuffle([l,...shuffle((pool||LET(Math.max(day,3))).filter(x=>x!==l&&x!==TWIN[l]&&TWIN[x]!==l)).slice(0,2)]);let locked=false;
   screen(skip,soundBtn('sound_'+l),$('div',{className:'row'},...choices.map(c=>{const b=$('button',{className:'tile wide',textContent:c});
     b.onclick=async()=>{if(locked)return;if(c===l){locked=true;b.classList.add('ok');ding(1);mark(label,true);await wait(600);if(b.isConnected)done()}
       else{mark(label,false,l);ding(0);shake(b);say('sound_'+l)}};return b})));
   say(...(intro?[intro]:[]),'sound_'+l)}
 
 /* reading: the word is shown silently, she picks its picture */
-function pickPic(w,done,skip,label){const choices=shuffle([w,...shuffle(PICS.filter(x=>x!==w&&!(w==='sit'&&x==='sat')&&!(w==='sat'&&x==='sit'))).slice(0,2)]);let locked=false;
+function pickPic(w,done,skip,label){const choices=shuffle([w,...shuffle(picsNow().filter(x=>x!==w&&!alike(w,x))).slice(0,2)]);let locked=false;
   screen(skip,$('div',{className:'big word',textContent:w}),$('div',{className:'row'},...choices.map(c=>{const b=$('button',{className:'balloon pick'},img(c,''));
     b.onclick=async()=>{if(locked)return;if(c===w){locked=true;ding(1);confetti(20);mark(label,true);await say('e_'+w);if(b.isConnected)done()}
       else{mark(label,false,w);ding(0);shake(b)}};return b})));say('z_read')}
@@ -155,7 +163,9 @@ function stepVideo(next,id,intro,end){const v=$('video',{playsInline:true,preloa
   v.onclick=()=>v.paused?v.play():v.pause();
   v.onended=async()=>{URL.revokeObjectURL(url);if(end)await end(v);if(go.isConnected)go.hidden=false};
   if(intro)say(intro)}
-const Ll=()=>D.l.toUpperCase()+D.l;
+const stepFamVideo=next=>stepVideo(next,D.video,'z_wf',async v=>{if(!v.isConnected)return;v.hidden=true;const w=$('div',{className:'row'},...D.words.map(x=>$('button',{className:'tile wide',textContent:x,onclick:()=>say('e_'+x)})));v.before(w);await say('z_wfread');for(const x of D.words){await say('e_'+x);await wait(300)}});
+const stepFamRead=next=>each(D.words.filter(w=>PICS.includes(w)),(w,done,end)=>pickPic(w,done,end,'看词选图'),next);
+const Ll=()=>D.l?D.l.toUpperCase()+D.l:'-'+D.fam;
 const stepSong=next=>stepVideo(next,D.song,day===1?'z_sing':'z_sing2');
 const stepAbc=next=>stepVideo(next,D.abc,D.say?D.say.abc:'z_abc2',async v=>{if(!v.isConnected)return;v.hidden=true;v.before($('div',{className:'big',textContent:Ll()}));await say('z_turn','e_turn','sound_'+D.l);await wait(2500)});
 const stepStory=next=>stepVideo(next,D.story,'z_story');
@@ -182,7 +192,7 @@ function micBtn(onResult,setBusy,msg,onFail){let busy=false;const m=$('button',{
     if(r&&m.isConnected){try{await onResult(r)}catch(e){}}
     busy=false;setBusy(false)};return m}
 
-function stepFeed(next){const list=shuffle([...D.yes,...shuffle(OTHERS.filter(w=>w[0]!==D.l)).slice(0,4)]);let left=D.yes.length;
+function stepFeed(next){const list=shuffle([...D.yes,...shuffle(OTHERS.filter(w=>!w.includes(D.l)&&w[0]!==TWIN[D.l]&&!D.yes.includes(w))).slice(0,4)]);let left=D.yes.length;
   const fox=img('fox');const go=nextBtn(next);
   screen(next,fox,$('div',{className:'row'},...list.map(w=>{const b=$('button',{className:'balloon'},img(w,''));b.style.width='min(21vw,17vh,150px)';
     b.onclick=()=>{if(D.yes.includes(w)){if(b.disabled)return;b.disabled=true;b.style.visibility='hidden';mark('喂皮皮',true);ding(1);say('e_'+w);
@@ -200,6 +210,28 @@ const LETTER={
  p:[[[232,280],[232,570]],[[232,325],...arc(318,378,88,98,-145,145,22),[232,432]]], P:[[[215,100],[215,490]],[[215,100],...arc(300,200,110,100,-90,90,14),[215,300]]],
  i:[[[300,282],[300,478]],[[300,200],[300,206]]], I:[[[200,110],[400,110]],[[300,110],[300,490]],[[200,490],[400,490]]],
  n:[[[232,280],[232,478]],[[232,345],...arc(300,345,68,65,-180,0,12),[368,478]]], N:[[[185,490],[185,110]],[[185,110],[415,490]],[[415,490],[415,110]]]};
+Object.assign(LETTER,{
+ c:[arc(310,385,95,100,-40,-320,24)], C:[arc(315,300,150,190,-40,-320,28)],
+ k:[[[232,130],[232,490]],[[355,285],[235,410]],[[285,380],[372,490]]], K:[[[205,110],[205,490]],[[400,110],[205,320]],[[270,265],[410,490]]],
+ e:[[[225,385],...arc(300,385,75,100,0,-320,26)]], E:[[[210,110],[210,490]],[[210,110],[400,110]],[[210,300],[375,300]],[[210,490],[400,490]]],
+ h:[[[225,130],[225,490]],[[225,345],...arc(295,345,70,65,-180,0,12),[365,490]]], H:[[[190,110],[190,490]],[[410,110],[410,490]],[[190,300],[410,300]]],
+ r:[[[240,280],[240,490]],[[240,365],[252,320],[288,290],[338,285]]], R:[[[205,110],[205,490]],[[205,110],...arc(295,205,100,95,-90,90,14),[205,300]],[[290,300],[400,490]]],
+ m:[[[190,280],[190,490]],[[190,345],...arc(250,345,60,60,-180,0,10),[310,490]],[[310,345],...arc(370,345,60,60,-180,0,10),[430,490]]], M:[[[165,490],[165,110]],[[165,110],[300,350]],[[300,350],[435,110]],[[435,110],[435,490]]],
+ d:[arc(292,385,88,100,-35,-325,24),[[380,130],[380,485]]], D:[[[200,110],[200,490]],[[200,110],...arc(270,300,150,190,-90,90,18),[200,490]]],
+ g:[arc(292,380,88,100,-35,-325,24),[[378,282],[378,500],[360,548],[310,570],[255,552]]], G:[arc(315,300,150,190,-40,-320,28),[[335,320],[430,320],[430,430]]],
+ o:[arc(300,385,85,100,-90,270,32)], O:[arc(300,300,150,190,-90,270,36)],
+ u:[[[225,282],[225,420],...arc(295,420,70,70,180,0,12)],[[365,282],[365,490]]], U:[[[185,110],[185,370],...arc(300,370,115,120,180,0,16),[415,110]]],
+ l:[[[300,130],[300,490]]], L:[[[210,110],[210,490],[400,490]]],
+ f:[[[370,160],[340,135],[300,135],[275,165],[275,490]],[[220,282],[360,282]]], F:[[[210,110],[210,490]],[[210,110],[400,110]],[[210,290],[370,290]]],
+ b:[[[232,130],[232,490]],[[232,325],...arc(318,385,88,100,-145,145,22),[232,440]]],
+ B:[[[200,110],[200,490]],[[200,110],[290,110],...arc(290,200,100,90,-90,90,14),[200,290]],[[200,290],[300,290],...arc(300,390,110,100,-90,90,14),[200,490]]],
+ j:[[[330,282],[330,500],[310,548],[265,568],[225,555]],[[330,200],[330,206]]], J:[[[350,110],[350,420],[330,470],[285,490],[240,475],[215,445]]],
+ z:[[[225,285],[375,285],[225,490],[375,490]]], Z:[[[190,110],[410,110],[190,490],[410,490]]],
+ w:[[[165,285],[225,490],[290,330],[355,490],[415,285]]], W:[[[130,110],[210,490],[300,200],[390,490],[470,110]]],
+ v:[[[205,285],[300,490],[395,285]]], V:[[[170,110],[300,490],[430,110]]],
+ y:[[[215,285],[300,470]],[[385,285],[300,470],[262,550],[215,570]]], Y:[[[170,110],[300,300]],[[430,110],[300,300],[300,490]]],
+ x:[[[225,285],[375,490]],[[375,285],[225,490]]], X:[[[190,110],[410,490]],[[410,110],[190,490]]],
+ q:[arc(292,380,88,100,-35,-325,24),[[378,282],[378,570]]], Q:[arc(300,300,150,190,-90,270,36),[[330,400],[430,500]]]});
 /* smooth the two S shapes so they look handwritten */
 for(const k of ['s','S']){const p=LETTER[k][0],o=[];for(let i=0;i<p.length-1;i++){const a=p[i-1]||p[i],b=p[i],c=p[i+1],d=p[i+2]||c;
   for(let t=0;t<1;t+=.25)o.push([0,1].map(j=>.5*(2*b[j]+(c[j]-a[j])*t+(2*a[j]-5*b[j]+4*c[j]-d[j])*t*t+(3*b[j]-a[j]-3*c[j]+d[j])*t*t*t)))}
@@ -275,7 +307,7 @@ function writeLetter(ch,o){const[c,g]=board();let strokes=[],cur=null,fails=0,pa
   screen(o.skip,soundBtn(o.sound),...(o.boxes?[o.boxes]:[]),c,$('div',{className:'row'},redo,ok));base();if(o.intro)say(o.intro,o.sound);else say(o.sound)}
 function stepWrite(next){writeLetter(D.l,{sound:'sound_'+D.l,intro:'z_write',skip:next,done:next,result:ok=>mark('默写',ok,D.l)})}
 
-function stepFind(next){const U=D.l.toUpperCase(),others=shuffle(ORDER.concat(ORDER.map(x=>x.toUpperCase())).filter(x=>x.toLowerCase()!==D.l)).slice(0,10);
+function stepFind(next){const U=D.l.toUpperCase(),pool=LET(Math.max(day,7)),others=shuffle(pool.concat(pool.map(x=>x.toUpperCase())).filter(x=>x.toLowerCase()!==D.l)).slice(0,10);
   const cells=shuffle([U,U,U,D.l,D.l,D.l,...others]);let left=6;const go=nextBtn(next);
   screen(next,$('div',{className:'big',textContent:Ll(),style:'font-size:9vh'}),$('div',{className:'grid'},...cells.map(c=>{const b=$('button',{className:'tile',textContent:c});
     b.onclick=()=>{if(b.classList.contains('ok'))return;if(c.toLowerCase()===D.l){b.classList.add('ok');ding(1);mark('找字母',true);say('sound_'+D.l);if(!--left){confetti();go.hidden=false;say('z_good')}}
@@ -294,7 +326,7 @@ function blendWord(w,done,skip){const tiles=[...w].map(ch=>$('button',{className
   const m=micBtn(async r=>{if(r.stars){stars.textContent='★'.repeat(r.stars)+'☆'.repeat(3-r.stars);mark('拼读',true);ding(1);go.hidden=false;await say(r.url,'e_'+w)}else{mark('拼读',false,w);ding(0);await say('z_quiet')}},v=>{busy=v;if(v)turn++},stars);
   screen(skip,$('div',{className:'row'},...tiles),$('button',{className:'round',textContent:'🔊',onclick:demo}),m,stars,go);
   say('z_blend').then(()=>{if(tiles[0].isConnected&&!busy&&turn===0)demo().then(()=>{if(tiles[0].isConnected&&!busy)say('z_blendsay')})})}
-function spellWord(w,done,skip,label,o={}){const extra=shuffle(ORDER.slice(0,Math.max(day,3)).filter(x=>!w.includes(x))).slice(0,2),slots=[...w].map(()=>$('div',{className:'slot'}));let n=0,wrong=0;
+function spellWord(w,done,skip,label,o={}){const extra=shuffle(LET(Math.max(day,3)).filter(x=>!w.includes(x)&&!w.includes(TWIN[x]))).slice(0,2),slots=[...w].map(()=>$('div',{className:'slot'}));let n=0,wrong=0;
   const tiles=shuffle([...w,...extra]).map(ch=>{const b=$('button',{className:'tile wide',textContent:ch});
     b.onclick=async()=>{if(b.disabled||n>=w.length)return;const good=ch===w[n];
       if(!good&&!o.test){mark(label,false,w);ding(0);shake(b);say('e_'+w);return}
@@ -308,7 +340,7 @@ function writeWord(w,done,skip,label){let i=0;const slots=[...w].map(()=>$('div'
 
 /* ---------- reward ---------- */
 function stepBack(next){const log=load();log.days[day]={at:log.days[day]?.at||new Date().toISOString(),steps:run,prize:log.days[day]?.prize,sheet:log.days[day]?.sheet};save(log);
-  const h=img(D.hero);h.style.animation='bob .8s infinite';screen(next,h,$('button',{className:'btn',textContent:'➡️',onclick:next}));confetti(80);say(D.say?D.say.back:'z_back2','sound_'+D.l)}
+  const h=img(D.hero);h.style.animation='bob .8s infinite';screen(next,h,$('button',{className:'btn',textContent:'➡️',onclick:next}));confetti(80);say(D.say?D.say.back:'z_back2',...(D.l?['sound_'+D.l]:[]))}
 const edit=fn=>{const log=load();if(log.days[day]){fn(log.days[day]);save(log)}};
 const PRIZES=['palm','flower','house'];
 function stepPrize(next){screen(next,img('island'),$('div',{className:'row'},...PRIZES.map(n=>$('button',{className:'balloon',onclick:()=>{edit(x=>x.prize=n);ding(1);confetti(30);next()}},img(n,'')))));say('z_pick')}
@@ -321,38 +353,45 @@ function stepSheet(next){const words=DICT[day]||[];let i=-1;
 function stepEgg(next){const e=img('egg');screen(next,e);say('z_done');
   e.onclick=async()=>{e.onclick=null;e.src='img/chick.webp';confetti(120);ding(1);await say('z_good');setTimeout(()=>{if(e.isConnected)map()},1200)}}
 
-/* ---------- check-up after stage 1: scored, no hints ---------- */
+/* ---------- check-up days (7, 15, 22, 30): scored, no hints ---------- */
 let check;
-function startCheck(){check={parts:{},rec:[]};
+function startCheck(d){check={parts:{},rec:[],d};day=d;
+  const keys=Object.keys(CHECKS).map(Number).sort((a,b)=>a-b),prev=keys[keys.indexOf(d)-1]||0,pick=(l,n)=>shuffle(l).slice(0,n);
+  const all=LET(d),fresh=Object.entries(DAYS).filter(([k,x])=>+k>prev&&+k<d&&x.l).map(([,x])=>x.l),old=all.filter(x=>!fresh.includes(x));
+  const letters=shuffle([...fresh,...pick(old,fresh.length>=6?0:3)]);
+  const sw=[...new Set(Object.entries(DAYS).filter(([k,x])=>+k>prev&&+k<d&&x.words).flatMap(([,x])=>x.words))];
+  const oldw=[...new Set(Object.entries(DAYS).filter(([k,x])=>+k<=prev&&x.words).flatMap(([,x])=>x.words))].filter(w=>PICS.includes(w));
+  const readW=d===7?['sat','tap','pat','pin','pit','nap']:[...pick(sw.filter(w=>PICS.includes(w)),5),...pick(oldw,1)];
+  const spellW=d===7?['at','sat','pin','tap','nap']:pick(sw,5), sayW=d===7?['sat','pin','tap']:pick(sw,3);
   const score=(part,item)=>ok=>{const p=check.parts[part]=check.parts[part]||{ok:0,n:0,wrong:[]};p.n++;ok?p.ok++:p.wrong.push(item)};
   const intro=next=>{screen(next,img('fox'),$('button',{className:'btn',textContent:'▶️',onclick:next}));say('z_test')};
-  const sounds=next=>each(shuffle(ORDER),(l,done)=>{let first=true;const choices=shuffle([l,...shuffle(ORDER.filter(x=>x!==l)).slice(0,3)]);
+  const sounds=next=>each(letters,(l,done)=>{let first=true;const choices=shuffle([l,...shuffle(all.filter(x=>x!==l&&x!==TWIN[l]&&TWIN[x]!==l)).slice(0,3)]);
     screen(next,soundBtn('sound_'+l),$('div',{className:'row'},...choices.map(c=>$('button',{className:'tile wide',textContent:c,onclick:()=>{if(!first)return;first=false;score('听音认字母',l)(c===l);done()}}))));say(...(l&&check.parts['听音认字母']?[]:['z_t_letter']),'sound_'+l)},next);
-  const read=next=>each(shuffle(['sat','tap','pat','pin','pit','nap']),(w,done)=>{let first=true;const choices=shuffle([w,...shuffle(PICS.filter(x=>x!==w&&!(w[0]==='s'&&x[0]==='s'))).slice(0,3)]);
+  const read=next=>each(readW,(w,done)=>{let first=true;const choices=shuffle([w,...shuffle(picsNow().filter(x=>x!==w&&!alike(w,x)&&!(d===7&&w[0]==='s'&&x[0]==='s'))).slice(0,3)]);
     screen(next,$('div',{className:'big word',textContent:w}),$('div',{className:'row'},...choices.map(c=>$('button',{className:'balloon pick',onclick:()=>{if(!first)return;first=false;score('自己读词',w)(c===w);done()}},img(c,'')))));if(!check.parts['自己读词'])say('z_read')},next);
-  const spell=next=>each(['at','sat','pin','tap','nap'],(w,done)=>spellWord(w,done,next,'',{test:true,result:score('听词拼写',w),intro:check.parts['听词拼写']?null:'z_t_spell'}),next);
-  const write=next=>each(shuffle(ORDER),(l,done)=>writeLetter(l,{test:true,sound:'sound_'+l,intro:check.parts['默写字母']?null:'z_t_write',skip:next,done,result:score('默写字母',l)}),next);
-  const aloud=next=>each(['sat','pin','tap'],(w,done)=>{const go=nextBtn(done),msg=$('div',{className:'stars'});
+  const spell=next=>each(spellW,(w,done)=>spellWord(w,done,next,'',{test:true,result:score('听词拼写',w),intro:check.parts['听词拼写']?null:'z_t_spell'}),next);
+  const write=next=>each(shuffle(d===7?letters:fresh.slice(0,7)),(l,done)=>writeLetter(l,{test:true,sound:'sound_'+l,intro:check.parts['默写字母']?null:'z_t_write',skip:next,done,result:score('默写字母',l)}),next);
+  const aloud=next=>each(sayW,(w,done)=>{const go=nextBtn(done),msg=$('div',{className:'stars'});
     const m=micBtn(async r=>{if(!r.stars){await say('z_quiet');return}const data=await new Promise(async res=>{const f=new FileReader();f.onload=()=>res(f.result);f.readAsDataURL(await(await fetch(r.url)).blob())});
       check.rec=check.rec.filter(x=>x.w!==w).concat({w,data});msg.textContent='★';go.hidden=false},()=>{},msg);
     screen(next,$('div',{className:'big word',textContent:w}),m,msg,go);say('z_t_say')},next);
-  const end=next=>{const log=load();log.days[LAST]={at:new Date().toISOString(),steps:{},test:check.parts,rec:check.rec};
-    try{save(log)}catch{log.days[LAST].rec=[];save(log)}
+  const end=next=>{const log=load();log.days[d]={at:new Date().toISOString(),steps:{},test:check.parts,rec:check.rec};
+    try{save(log)}catch{log.days[d].rec=[];save(log)}
     const e=img('egg');screen(next,e);confetti(120);say('z_testdone');e.onclick=()=>{e.src='img/chick.webp';ding(1);setTimeout(map,1500)}};
-  flow=[intro,sounds,read,spell,write,aloud,end];goStep(0)}
+  flow=[intro,sounds,read,spell,write,aloud,end].filter((f,i)=>!(f===sounds&&!letters.length)&&!(f===read&&!readW.length)&&!(f===spell&&!spellW.length)&&!(f===aloud&&!sayW.length));goStep(0)}
 
 /* ---------- parent corner ---------- */
 function parent(){hush();A.textContent='';const log=load();
   const row=(...c)=>$('tr',{},...c.map(t=>$('td',{textContent:t})));
   const blocks=[];
-  const t=log.days[LAST];
+  Object.keys(CHECKS).forEach((c,ci)=>{const t=log.days[c];
   if(t&&t.test){const p=t.test,rate=k=>p[k]?p[k].ok/p[k].n:0;
     const pass=rate('听音认字母')>=.8&&rate('自己读词')>=.8&&rate('听词拼写')>=.6;
-    blocks.push($('b',{textContent:`第1阶段检测 ${new Date(t.at).toLocaleDateString()}：${pass?'可以进第2阶段':'先巩固，再进下一阶段'}`}),
+    blocks.push($('b',{textContent:`第${ci+1}阶段检测（第${c}天） ${new Date(t.at).toLocaleDateString()}：${pass?'通过':'先巩固，再往后学'}`}),
       $('table',{},...Object.entries(p).map(([k,s])=>row(k,`${s.ok}/${s.n}`,s.wrong.join(' ')))),
       $('div',{className:'row'},...(t.rec||[]).map(r=>$('button',{className:'btn small',textContent:'▶️ '+r.w,onclick:()=>{hush();new Audio(r.data).play()}}))),
-      $('div',{textContent:'请截图这一页发给 Claude',style:'font-size:16px'}))}
-  for(let d=1;d<LAST;d++){const x=log.days[d];if(!x)continue;
+      $('div',{textContent:'请截图这一页发给 Claude',style:'font-size:16px'}))}});
+  for(let d=1;d<=TOTAL;d++){const x=log.days[d];if(!x||CHECKS[d])continue;
     blocks.push($('b',{textContent:`第${d}天 ${new Date(x.at).toLocaleDateString()}　星星 ${(x.steps.stars||[]).join('/')}`}),
       $('table',{},...Object.entries(x.steps).filter(([k])=>k!=='stars').map(([k,s])=>row(k,Math.round(100*s.ok/(s.ok+s.bad))+'%',s.words.join(' ')))))}
   A.append($('div',{className:'stage scroll'},
